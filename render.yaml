@@ -27,9 +27,9 @@ services:
       # Optional Groq fallback when Gemini is rate-limited; model and URL default to Groq.
       - key: LLM_FALLBACK_API_KEY
         sync: false
-      # PBKDF2 hashes only (600k iterations); plain passwords are never committed.
+      # Set PBKDF2 hashes in the Render dashboard only; never commit hashes to git.
       - key: DEMO_ACCOUNTS
-        value: "guide:pbkdf2_sha256$600000$7+kwGUSFIGVy/Lbwb1SKrA==$G+/UvnPMdWFSyfOkHJO2OGZqXQBL1DtvpTp+e6Ibi9s=,team61:pbkdf2_sha256$600000$QR7LkxCR1K9nrRXTkZ34Zw==$yDUp6qyj90htJ4S7ZNqe2/dCpBrkbko5Z1JaNBwoAYE=,evaluator:pbkdf2_sha256$600000$RqEKKR6SEUlGMaeACrMEWw==$wUOA0faWnjy0Ut8UuJTsTT2L/vWmAQiIJ3WQ19glhiw="
+        sync: false
       # Any OpenAI-compatible provider works; Gemini's free tier is the default here.
       - key: LLM_MODEL
         value: gemini-3.1-flash-lite
