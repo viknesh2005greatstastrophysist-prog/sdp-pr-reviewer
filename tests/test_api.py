@@ -11,7 +11,8 @@ def test_health():
 def test_dashboard_is_served():
     response = TestClient(app).get("/")
     assert response.status_code == 200
-    assert "PRISM" in response.text
+    assert "QUORUM" in response.text
+    assert "PRISM" not in response.text
     assert "Demo" in response.text
     assert "Live" in response.text
 

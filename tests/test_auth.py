@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 from conftest import PASSWORD, SESSION_SECRET, wait_for_job
+from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -45,12 +46,15 @@ def test_login_redirects_to_github_and_sets_state_cookie(harness):
     client = harness.build(**OAUTH)
     response = client.get("/auth/github/login", follow_redirects=False)
     assert response.status_code == 302
+    assert response.headers.get("cache-control") == "no-store"
     location = response.headers["location"]
     state = client.cookies.get(auth.STATE_COOKIE)
     assert state
     assert location.startswith("https://github.com/login/oauth/authorize?")
     assert "client_id=client-id-123" in location
     assert f"state={state}" in location
+    assert "prompt=select_account" in location
+    assert "allow_signup=false" not in location
     assert "redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fauth%2Fgithub%2Fcallback" in location
     cookie_header = response.headers["set-cookie"].lower()
     assert "httponly" in cookie_header and "samesite=lax" in cookie_header
@@ -439,3 +443,81 @@ def test_callback_redirects_with_error_on_github_failure(harness, monkeypatch):
         or auth.SESSION_COOKIE not in response.headers["set-cookie"]
     )
     assert client.get("/auth/status").json()["authenticated"] is False
+
+
+# --- Multi-user GitHub OAuth ----------------------------------------------------------------
+@pytest.fixture
+def multi_github_stubs(monkeypatch):
+    async def exchange(config, code, transport=None):
+        return f"tok-{code}"
+
+    async def current_user(self):
+        login = self.token.removeprefix("tok-")
+        return {"login": login, "name": login.title(), "avatar_url": None}
+
+    monkeypatch.setattr(auth, "exchange_code", exchange)
+    monkeypatch.setattr(GitHubClient, "current_user", current_user)
+
+
+def sign_in_github_as(client, login: str):
+    login_resp = client.get("/auth/github/login", follow_redirects=False)
+    state = client.cookies.get(auth.STATE_COOKIE)
+    callback_resp = client.get(
+        f"/auth/github/callback?code={login}&state={state}", follow_redirects=False
+    )
+    return login_resp, callback_resp
+
+
+def test_logout_and_relogin_as_different_github_user(harness, multi_github_stubs):
+    client = harness.build(**OAUTH)
+    sign_in_github_as(client, "alice")
+    status_alice = client.get("/auth/status")
+    assert status_alice.headers.get("cache-control") == "no-store"
+    assert status_alice.json()["user"]["login"] == "alice"
+
+    logout_resp = client.post("/auth/logout")
+    assert logout_resp.status_code == 200
+    assert logout_resp.headers.get("cache-control") == "no-store"
+    assert client.get("/auth/status").json()["authenticated"] is False
+    with Session(api.store().engine) as session:
+        assert session.scalars(select(UserSession)).all() == []
+
+    login_resp, callback_resp = sign_in_github_as(client, "bob")
+    assert "prompt=select_account" in login_resp.headers["location"]
+    assert callback_resp.status_code == 302
+    assert callback_resp.headers["location"] == "/?auth=ok"
+    assert client.get("/auth/status").json()["user"]["login"] == "bob"
+
+    review_resp = client.post("/github/review", json={"owner": "o", "repo": "r", "number": 4})
+    assert review_resp.status_code == 202
+    assert wait_for_job(client, review_resp.json()["job"]["id"])["status"] == "completed"
+    assert harness.runner_calls[-1][1] == "tok-bob"
+    assert review_resp.json()["job"]["requested_by"] == "bob"
+
+
+def test_direct_github_account_switch_replaces_previous_session(harness, multi_github_stubs):
+    client = harness.build(**OAUTH)
+    sign_in_github_as(client, "alice")
+    assert client.get("/auth/status").json()["user"]["login"] == "alice"
+
+    sign_in_github_as(client, "bob")
+    assert client.get("/auth/status").json()["user"]["login"] == "bob"
+    with Session(api.store().engine) as session:
+        rows = session.scalars(select(UserSession)).all()
+    assert len(rows) == 1
+    assert rows[0].login == "bob"
+
+
+def test_multiple_github_users_have_independent_concurrent_sessions(harness, multi_github_stubs):
+    harness.build(**OAUTH)
+    alice = harness.stack.enter_context(TestClient(api.app))
+    bob = harness.stack.enter_context(TestClient(api.app))
+
+    sign_in_github_as(alice, "alice")
+    sign_in_github_as(bob, "bob")
+
+    assert alice.get("/auth/status").json()["user"]["login"] == "alice"
+    assert bob.get("/auth/status").json()["user"]["login"] == "bob"
+    with Session(api.store().engine) as session:
+        logins = sorted(row.login for row in session.scalars(select(UserSession)).all())
+    assert logins == ["alice", "bob"]

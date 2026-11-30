@@ -1,6 +1,6 @@
-# PRISM: evidence-grounded multi-agent pull request reviewer
+# QUORUM: evidence-grounded multi-agent pull request reviewer
 
-PRISM reviews Python pull requests on GitHub. It fetches the diff and the changed `.py` files
+QUORUM reviews Python pull requests on GitHub. It fetches the diff and the changed `.py` files
 into a temporary, isolated checkout, runs two deterministic analysers (Ruff and Semgrep) and
 four LLM specialists (bug-hunter, performance, style and syntax, architecture) against the
 changed lines, and keeps only the findings whose location it can check against the diff. A
@@ -8,7 +8,7 @@ second model call, the verification pass, can drop agent findings the diff does 
 Findings are deduplicated and ranked by severity and confidence, and GitHub suggestion blocks
 are offered only when they pass syntax and line-range checks. Reviews and jobs are stored in
 PostgreSQL (SQLite for local use), shown in a web dashboard, and can be posted as an advisory
-GitHub `COMMENT` review. PRISM never approves, merges or runs code from the pull request.
+GitHub `COMMENT` review. QUORUM never approves, merges or runs code from the pull request.
 
 Live demo: https://sdp-pr-reviewer.onrender.com (free tier; the first request after an idle
 period can take up to a minute to start). Demo accounts are given to evaluators separately.
@@ -191,7 +191,7 @@ that completed, so the defaults were kept; nothing was tuned on the test split. 
 
 ## Publishing policy
 
-- Reviews are never approved, merged or closed by PRISM. The only GitHub event sent is `COMMENT`.
+- Reviews are never approved, merged or closed by QUORUM. The only GitHub event sent is `COMMENT`.
 - Publishing needs two things. The server must have `PUBLISH_REVIEWS=true`. The request must opt
   in with `"publish": true` (dashboard or API), or the webhook path must also set
   `WEBHOOK_AUTO_PUBLISH=true`.

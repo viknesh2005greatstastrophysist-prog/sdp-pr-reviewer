@@ -25,8 +25,8 @@ from cryptography.fernet import Fernet, InvalidToken
 from .database import ReviewStore, UserSession
 from .settings import Settings
 
-SESSION_COOKIE = "prism_session"
-STATE_COOKIE = "prism_oauth_state"
+SESSION_COOKIE = "quorum_session"
+STATE_COOKIE = "quorum_oauth_state"
 SESSION_TTL = timedelta(hours=8)
 STATE_TTL_SECONDS = 600
 
@@ -63,7 +63,7 @@ def _secret(settings: Settings) -> str:
 
 
 def _fernet(settings: Settings) -> Fernet:
-    digest = hashlib.sha256(("prism-token-key:" + _secret(settings)).encode()).digest()
+    digest = hashlib.sha256(("quorum-token-key:" + _secret(settings)).encode()).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
@@ -90,7 +90,7 @@ def authorize_url(settings: Settings, state: str) -> str:
             "redirect_uri": redirect_uri(settings),
             "scope": settings.github_oauth_scopes,
             "state": state,
-            "allow_signup": "false",
+            "prompt": "select_account",
         }
     )
     return f"{settings.github_oauth_url.rstrip('/')}/login/oauth/authorize?{query}"

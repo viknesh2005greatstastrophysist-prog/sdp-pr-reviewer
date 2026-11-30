@@ -1,6 +1,6 @@
 # Architecture and UML
 
-PRISM is an advisory reviewer. A dashboard request, an API request or a signed GitHub webhook
+QUORUM is an advisory reviewer. A dashboard request, an API request or a signed GitHub webhook
 identifies one pull request. The GitHub client fetches the metadata, the unified diff and the
 contents of the changed `.py` files. Repository files are written as inert data into a
 temporary directory. Ruff and Semgrep read only that directory. Python context extraction uses

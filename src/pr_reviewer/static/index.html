@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="PRISM reviews GitHub pull requests with static analysis and four specialist agents, and shows each finding with its evidence.">
+  <meta name="description" content="QUORUM reviews GitHub pull requests with static analysis and four specialist agents, and shows each finding with its evidence.">
   <meta name="theme-color" content="#F5F5F7">
-  <title>PRISM · Pull request review</title>
+  <title>QUORUM · Pull request review</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="/assets/dashboard.css?v=7">
+  <link rel="stylesheet" href="/assets/dashboard.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -17,7 +17,7 @@
     <aside class="sidebar">
       <div class="sidebar-inner">
       <a class="brand" href="#overview" data-nav="overview">
-        <span class="brand-name">PRISM</span>
+        <span class="brand-name">QUORUM</span>
         <span class="brand-sub">Pull request review</span>
       </a>
       <nav class="nav" aria-label="Sections">
@@ -36,7 +36,7 @@
       <section class="view active" id="view-overview" aria-labelledby="overviewTitle">
         <header class="page-header">
           <h1 id="overviewTitle">Review a pull request</h1>
-          <p>PRISM checks the changed lines of a pull request with Ruff, Semgrep and four specialist agents, then lists each problem with its evidence and a suggested fix.</p>
+          <p>QUORUM checks the changed lines of a pull request with Ruff, Semgrep and four specialist agents, then lists each problem with its evidence and a suggested fix.</p>
         </header>
 
         <div class="overview-grid">
@@ -64,7 +64,7 @@
                 <div id="signInPrompt" class="signin hidden">
                   <div id="githubSignIn" class="signin-github">
                     <a class="btn btn-primary" id="githubSignInLink" href="/auth/github/login">Sign in with GitHub</a>
-                    <p class="field-note" id="githubSignInNote">Lists your repositories and open pull requests. PRISM never pushes, approves or merges; it posts comments only if you switch that on.</p>
+                    <p class="field-note" id="githubSignInNote">Lists your repositories and open pull requests. QUORUM never pushes, approves or merges; it posts comments only if you switch that on.</p>
                   </div>
                   <div id="passwordForm" class="signin-form hidden" role="group" aria-labelledby="passwordFormTitle">
                     <h3 class="group-title" id="passwordFormTitle">Demo account</h3>
@@ -215,6 +215,6 @@
   </div>
 
   <div id="notice" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="/assets/dashboard.js?v=7" defer></script>
+  <script src="/assets/dashboard.js?v=8" defer></script>
 </body>
 </html>

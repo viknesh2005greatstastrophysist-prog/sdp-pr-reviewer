@@ -11,7 +11,7 @@
 
 ## OAuth sessions
 
-- GitHub sign-in uses the OAuth web flow. The browser holds only a random opaque session id in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `PUBLIC_BASE_URL` is https); the server stores a hash of it.
+- GitHub sign-in uses the OAuth web flow. `/auth/github/login` sends `prompt=select_account` so multiple users can pick or add a GitHub account on the same browser, and switching accounts replaces the prior server-side session. The browser holds only a random opaque session id in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `PUBLIC_BASE_URL` is https); the server stores a hash of it.
 - The GitHub access token is encrypted (Fernet, key derived from `SESSION_SECRET`) before it is stored and is never sent to the browser. Sessions expire after 8 hours; expired rows are purged on every successful sign-in.
 - The callback checks a one-time `state` cookie against the `state` query value. On a bad state or a failed code exchange the browser is redirected to `/?auth=error`, never shown raw JSON.
 - State-changing browser requests (`POST /auth/password`, `/auth/logout`, `/github/review`, `/review`) reject a cross-site `Origin` header.

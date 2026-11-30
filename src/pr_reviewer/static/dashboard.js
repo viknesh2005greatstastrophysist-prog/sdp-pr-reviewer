@@ -1,4 +1,4 @@
-// PRISM dashboard. Every value that comes from the API is inserted with textContent through
+// QUORUM dashboard. Every value that comes from the API is inserted with textContent through
 // el(); no markup is ever built from response data.
 const state = {
   mode: "demo",
@@ -106,7 +106,7 @@ async function api(url, options = {}) {
   try {
     response = await fetch(url, { credentials: "same-origin", ...options });
   } catch (error) {
-    const failure = new Error("Cannot reach the PRISM server. Check that it is running and try again.");
+    const failure = new Error("Cannot reach the QUORUM server. Check that it is running and try again.");
     failure.network = true;
     throw failure;
   }
@@ -164,7 +164,7 @@ function setView(view) {
     item.classList.toggle("active", active);
     if (active) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current");
   });
-  document.title = view === "overview" ? "PRISM · Pull request review" : `${VIEW_TITLES[view]} · PRISM`;
+  document.title = view === "overview" ? "QUORUM · Pull request review" : `${VIEW_TITLES[view]} · QUORUM`;
   if (window.location.hash.slice(1) !== view) history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${view}`);
   window.scrollTo(0, 0);
   if (view === "history") loadJobs();
@@ -289,7 +289,7 @@ function renderConfiguration(status) {
     ["Storage and safety", [
       ["Review history", [status.database === "postgresql" ? "PostgreSQL" : "SQLite", null], "DATABASE_URL", null],
       ["Pull request code", ["Parsed, never run", null], null, "Changed files are read and parsed. Nothing from the pull request is imported or executed."],
-      ["Actions on GitHub", ["Comments only", null], null, "PRISM never approves, requests changes or merges."],
+      ["Actions on GitHub", ["Comments only", null], null, "QUORUM never approves, requests changes or merges."],
     ]],
   ];
   fill($("#configGroups"), groups.map(([title, rows]) => el("section", {},
@@ -694,7 +694,11 @@ function renderAccount() {
     fill(area,
       el("div", { class: "account-who" }, avatar,
         el("span", { class: "account-name" }, el("strong", { text: login, title: user.name || login }), el("small", { text: user.auth_method === "password" ? "Demo account" : "GitHub" }))),
-      el("div", { class: "account-actions" }, el("button", { type: "button", class: "btn-text", id: "signOutButton", text: "Sign out", onclick: signOut })));
+      el("div", { class: "account-actions" },
+        auth.oauth_configured && user.auth_method === "github"
+          ? el("a", { class: "btn-text", id: "switchAccountLink", href: "/auth/github/login", text: "Switch account" })
+          : null,
+        el("button", { type: "button", class: "btn-text", id: "signOutButton", text: "Sign out", onclick: signOut })));
   } else if (auth.oauth_configured || auth.password_login_enabled) {
     fill(area,
       el("span", { class: "account-name account-who-text" }, el("small", { text: "Not signed in" })),
@@ -713,9 +717,14 @@ async function signOut() {
     state.repos = null; state.pulls = null; state.selectedRepo = ""; state.jobs = null;
     stopPolling();
     setBusy(false);
+    $("#repoSearch").value = "";
+    $("#ownerInput").value = ""; $("#repoInput").value = ""; $("#numberInput").value = "";
+    $("#historyRepo").value = "";
     fill($("#repoList"));
     fill($("#prList"), el("p", { class: "list-empty", text: "Choose a repository to see its open pull requests." }));
     $("#prHeading").textContent = "Open pull requests";
+    fill($("#historyRows")); $("#historyRows").classList.add("hidden");
+    fill($("#jobRows"), el("li", { class: "row row-empty", text: "Sign in to see reviews." }));
     // A live or stored review belongs to the signed-in person; the bundled example does not.
     if (state.origin && !state.origin.demo) clearResult();
     if (state.latest?.kind === "live") { state.job = null; state.latest = state.demoRun ? { kind: "demo" } : null; renderJob(); }
@@ -731,7 +740,10 @@ function handleAuthRedirect() {
   const params = new URLSearchParams(window.location.search);
   const result = params.get("auth");
   if (!result) return;
-  if (result === "ok") { setMode("live"); notify("Signed in with GitHub.", "success"); }
+  if (result === "ok") {
+    setMode("live");
+    notify(state.auth?.user?.login ? `Signed in as ${state.auth.user.login}.` : "Signed in with GitHub.", "success");
+  }
   else if (result === "denied") notify("GitHub sign-in was cancelled or denied. You are not signed in.", "error");
   else if (result === "error") notify("GitHub sign-in failed because the attempt expired or was invalid. Please try again.", "error");
   params.delete("auth");
@@ -775,7 +787,7 @@ function renderLive() {
   if (oauthReady) githubLink.setAttribute("href", "/auth/github/login");
   else githubLink.removeAttribute("href");
   $("#githubSignInNote").textContent = oauthReady
-    ? "Lists your repositories and open pull requests. PRISM never pushes, approves or merges; it posts comments only if you switch that on."
+    ? "Lists your repositories and open pull requests. QUORUM never pushes, approves or merges; it posts comments only if you switch that on."
     : "GitHub sign-in is not set up on this server yet (it needs GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET). Use a demo account meanwhile.";
   $("#passwordForm").classList.toggle("hidden", !(state.auth && state.auth.password_login_enabled));
   $("#passwordSubmit").classList.toggle("btn-primary", !(state.auth && state.auth.oauth_configured));
@@ -826,7 +838,7 @@ function renderPublishControl() {
   $("#publishNote").textContent = !state.status
     ? "Checking whether this server allows posting."
     : enabled
-      ? "Off by default. When on, you confirm first, then PRISM adds one comment-only review. It never approves or merges."
+      ? "Off by default. When on, you confirm first, then QUORUM adds one comment-only review. It never approves or merges."
       : "Turned off on this server (PUBLISH_REVIEWS), so results are shown here only.";
   $("#publishBox").classList.toggle("disabled", !enabled);
 }
@@ -925,7 +937,7 @@ async function submitLive(ref) {
   liveError("");
   if (problem) { liveError(problem); return; }
   const publish = $("#publishInput").checked && !$("#publishInput").disabled;
-  if (publish && !window.confirm(`Post advisory comments to ${ref.owner}/${ref.repo} #${ref.number} on GitHub?\n\nPRISM will add one review of type COMMENT. It never approves, requests changes or merges. This cannot be undone from here.`)) return;
+  if (publish && !window.confirm(`Post advisory comments to ${ref.owner}/${ref.repo} #${ref.number} on GitHub?\n\nQUORUM will add one review of type COMMENT. It never approves, requests changes or merges. This cannot be undone from here.`)) return;
   state.latest = { kind: "live" };
   setBusy(true);
   stopPolling();
@@ -1097,7 +1109,7 @@ function renderWorkflow() {
     ]],
     ["Validate, deduplicate and rank", "Anything not on an added line or below the minimum confidence is dropped. Reports of the same problem are merged. The rest is ordered by severity, then confidence.", null],
     ["Suggest fixes", "A suggestion replaces a small range of added lines. Python replacements must parse before they are marked validated.", null],
-    ["Store, and post if asked", "The review is saved to history. If you turn on Post advisory comments and the server allows it, PRISM adds one GitHub review of type COMMENT. It never approves, requests changes or merges.", null],
+    ["Store, and post if asked", "The review is saved to history. If you turn on Post advisory comments and the server allows it, QUORUM adds one GitHub review of type COMMENT. It never approves, requests changes or merges.", null],
   ];
   fill($("#workflowSteps"), steps.map(([title, text, branches], index) => el("li", {},
     el("span", { class: "step-num", "aria-hidden": "true", text: String(index + 1) }),

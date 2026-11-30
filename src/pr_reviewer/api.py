@@ -71,7 +71,11 @@ async def lifespan(application: FastAPI):
     await application.state.jobs.drain()
 
 
-app = FastAPI(title="Evidence-Grounded Multi-Agent PR Reviewer", version="2.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="QUORUM: Evidence-Grounded Multi-Agent PR Reviewer",
+    version="2.0.0",
+    lifespan=lifespan,
+)
 app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="dashboard-assets")
 
 
@@ -268,12 +272,15 @@ async def dashboard_demo(request: DemoReviewRequest | None = None):
 @app.get("/auth/status")
 def auth_status(request: Request):
     user = current_user(request)
-    return {
-        "oauth_configured": settings().oauth_configured,
-        "password_login_enabled": settings().password_login_enabled,
-        "authenticated": user is not None,
-        "user": user.public() if user else None,
-    }
+    return JSONResponse(
+        {
+            "oauth_configured": settings().oauth_configured,
+            "password_login_enabled": settings().password_login_enabled,
+            "authenticated": user is not None,
+            "user": user.public() if user else None,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/auth/github/login", include_in_schema=False)
@@ -282,7 +289,11 @@ def github_login():
     if not config.oauth_configured:
         raise HTTPException(status_code=503, detail="GitHub OAuth is not configured")
     state = auth.new_state()
-    response = RedirectResponse(auth.authorize_url(config, state), status_code=302)
+    response = RedirectResponse(
+        auth.authorize_url(config, state),
+        status_code=302,
+        headers={"Cache-Control": "no-store"},
+    )
     response.set_cookie(
         auth.STATE_COOKIE,
         state,
@@ -296,7 +307,9 @@ def github_login():
 
 
 def _auth_error_redirect() -> RedirectResponse:
-    response = RedirectResponse("/?auth=error", status_code=302)
+    response = RedirectResponse(
+        "/?auth=error", status_code=302, headers={"Cache-Control": "no-store"}
+    )
     response.delete_cookie(auth.STATE_COOKIE, path="/auth/github")
     return response
 
@@ -309,7 +322,9 @@ async def github_callback(
     if not config.oauth_configured:
         raise HTTPException(status_code=503, detail="GitHub OAuth is not configured")
     if error:
-        return RedirectResponse("/?auth=denied", status_code=302)
+        return RedirectResponse(
+            "/?auth=denied", status_code=302, headers={"Cache-Control": "no-store"}
+        )
     if not code or not auth.states_match(request.cookies.get(auth.STATE_COOKIE), state):
         return _auth_error_redirect()
     try:
@@ -318,8 +333,9 @@ async def github_callback(
     except (auth.OAuthError, GitHubError):
         # Browsers land here from GitHub: send them back to the dashboard, never raw JSON.
         return _auth_error_redirect()
+    auth.destroy_session(store(), config, request.cookies.get(auth.SESSION_COOKIE))
     session_id = auth.create_session(store(), config, profile, token)
-    response = RedirectResponse("/?auth=ok", status_code=302)
+    response = RedirectResponse("/?auth=ok", status_code=302, headers={"Cache-Control": "no-store"})
     response.delete_cookie(auth.STATE_COOKIE, path="/auth/github")
     response.set_cookie(
         auth.SESSION_COOKIE,
@@ -350,10 +366,14 @@ def password_login(body: PasswordLoginRequest, request: Request):
         ip_throttle.record_failure(client)
         raise HTTPException(status_code=401, detail="Invalid username or password")
     login_throttle.reset(pair)
+    auth.destroy_session(store(), config, request.cookies.get(auth.SESSION_COOKIE))
     session_id = auth.create_session(
         store(), config, {"login": body.username, "name": "Demo account"}, None
     )
-    response = JSONResponse({"status": "signed_in", "user": {"login": body.username}})
+    response = JSONResponse(
+        {"status": "signed_in", "user": {"login": body.username}},
+        headers={"Cache-Control": "no-store"},
+    )
     response.set_cookie(
         auth.SESSION_COOKIE,
         session_id,
@@ -367,9 +387,16 @@ def password_login(body: PasswordLoginRequest, request: Request):
 
 @app.post("/auth/logout", dependencies=[Depends(require_same_origin)])
 def logout(request: Request):
-    auth.destroy_session(store(), settings(), request.cookies.get(auth.SESSION_COOKIE))
-    response = JSONResponse({"status": "signed_out"})
-    response.delete_cookie(auth.SESSION_COOKIE)
+    config = settings()
+    auth.destroy_session(store(), config, request.cookies.get(auth.SESSION_COOKIE))
+    response = JSONResponse({"status": "signed_out"}, headers={"Cache-Control": "no-store"})
+    response.delete_cookie(
+        auth.SESSION_COOKIE,
+        httponly=True,
+        samesite="lax",
+        secure=auth.cookie_secure(config),
+    )
+    response.delete_cookie(auth.STATE_COOKIE, path="/auth/github")
     return response
 
 
