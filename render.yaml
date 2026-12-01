@@ -38,7 +38,7 @@ services:
       - key: AGENT_TIMEOUT
         value: "120"
       - key: PUBLISH_REVIEWS
-        value: "false"
+        value: "true"
       - key: REVIEW_CONCURRENCY
         value: "2"
       - key: HOME

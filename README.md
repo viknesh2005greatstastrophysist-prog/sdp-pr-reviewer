@@ -156,7 +156,7 @@ Values the owner pastes into the Render dashboard (marked `sync: false`, never c
 - `LLM_API_KEY`
 
 The blueprint also sets `DEMO_ACCOUNTS` (hashes), `LLM_MODEL`, `LLM_BASE_URL` (a Gemini
-OpenAI-compatible endpoint), `AGENT_TIMEOUT=120`, `PUBLISH_REVIEWS=false` and `REVIEW_CONCURRENCY=2`.
+OpenAI-compatible endpoint), `AGENT_TIMEOUT=120`, `PUBLISH_REVIEWS=true` and `REVIEW_CONCURRENCY=2`.
 `PUBLIC_BASE_URL` is not set; Render provides `RENDER_EXTERNAL_URL`, which the app uses.
 
 The free Render PostgreSQL database expires after 30 days, and review history and sessions are
